@@ -1,0 +1,6 @@
+url: https://github.com/jyz48prsbr-netizen/dsh-mac-completion-sound
+name: jyz48prsbr-netizen/dsh-mac-completion-sound
+category: notify
+description:
+  en: 'Plays one of the sounds built into macOS when an agent turn finishes, so a long run can be left in the background. Hero by default; Glass, Tink, Purr and five more are selectable, with an optional separate cue for failed turns and an adjustable volume. The audio is read from the system at runtime through afplay, so the package ships no audio files and makes no network request. macOS only.'
+  zh: '回合结束时，用 macOS 系统自带的音效播放一声提示，适合把长任务丢在后台跑。默认 Hero，可在 Glass、Tink、Purr 等 8 种里挑；出错时可另配一种提示音，音量可调。音频在运行时由系统通过 afplay 播放，包内不含音频文件、不联网。仅支持 macOS。'

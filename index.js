@@ -30,6 +30,26 @@ const SOUND_EXT = '.aiff'
 const PLAY_TIMEOUT_MS = 8_000
 
 /**
+ * Process-wide key claiming the single active cue owner.
+ *
+ * A symbol, so it cannot collide with an unrelated plugin writing a same-named
+ * string property onto the global object.
+ */
+const SOUND_OWNER = Symbol.for('dsh-mac-completion-sound.owner')
+
+/** Count of cues played in this process, for the diagnostics log. */
+let playCount = 0
+
+/**
+ * Write one line to the host log when a logger is available.
+ * @param {object} ctx - the plugin context.
+ * @param {string} message - what happened.
+ */
+function logDiagnostic(ctx, message) {
+  try { ctx.logger?.info?.(`dsh-mac-completion-sound: ${message}`) } catch { /* logging must never break a turn */ }
+}
+
+/**
  * Turn-end reasons that mean "the work stopped and a human may need to look".
  * `completed` is the ordinary success case; the rest are the failure modes the
  * turn can end with. `aborted` is excluded on purpose: the user cancelled, so
@@ -102,6 +122,22 @@ export function apply(ctx, config = {}) {
   const playOnError = config.playOnError === true
   const volume = clampVolume(config.volume)
 
+  // Two fibers composed on one host must never both play a cue for one turn.
+  // A reload-or-reload pair would otherwise double every sound, which is heard
+  // as two chimes and cannot be traced back from the outside. The claim is per
+  // process, released when the owning fiber is disposed, so a later activation
+  // (after the first is torn down) still plays.
+  if (globalThis[SOUND_OWNER] !== undefined) {
+    logDiagnostic(ctx, 'skip: another instance already owns the cue')
+    return
+  }
+  globalThis[SOUND_OWNER] = true
+  const releaseOwner = () => {
+    if (globalThis[SOUND_OWNER] === true) globalThis[SOUND_OWNER] = undefined
+  }
+  ctx.effect(() => releaseOwner)
+  logDiagnostic(ctx, `activate: sound=${completionSound} volume=${volume} owner claimed`)
+
   const completionFile = soundPath(completionSound)
   const errorFile = soundPath(errorSound)
 
@@ -123,7 +159,11 @@ export function apply(ctx, config = {}) {
     const kind = typeof reason?.kind === 'string' ? reason.kind : 'completed'
 
     if (kind === 'completed') {
-      if (completionFile !== null) play(completionFile, volume)
+      if (completionFile !== null) {
+        playCount += 1
+        logDiagnostic(ctx, `cue #${playCount} turn=${event.data?.turn} reason=${kind}`)
+        play(completionFile, volume)
+      }
       return
     }
     if (playOnError && ERROR_REASONS.has(kind) && errorFile !== null) {
