@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "macOS 完成提示音",
+    "description": "Agent 一轮任务跑完时，用 macOS 系统自带音效播放一声提示。默认 Hero，可在设置里换成 Glass、Tink、Purr 等 8 种；出错时可另配一种提示音。音频由系统提供，插件本身不含音频文件、不联网。",
+    "detail": "docs/DETAIL.md"
+  }
+}

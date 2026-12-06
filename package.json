@@ -1,0 +1,36 @@
+{
+  "name": "dsh-mac-completion-sound",
+  "version": "1.0.0",
+  "description": "macOS 任务完成提示音：Agent 一轮任务结束时用系统自带音效播放提示声，可在设置里从 Hero、Glass、Tink、Purr 中挑选，出错时可选另一组音效。",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "author": "jyz48prsbr-netizen",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "plugin",
+    "sound",
+    "notification",
+    "macos"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+# Insert this bundle's plugin row. The row id and the package name match the
+# manifest name so the identity stays consistent across the market entry, the
+# profile dependencies key, and this patch.
+- insert:
+    - id: dsh-mac-completion-sound
+      name: dsh-mac-completion-sound
+      config:
+        completionSound: Hero
+        errorSound: Basso
+        playOnError: false
+        volume: 1
