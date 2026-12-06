@@ -36,7 +36,13 @@ Agent 一轮任务跑完时，用 macOS 系统自带的音效播放一声提示�
 
 ## 安装
 
+通过 DSH 插件市场安装，或直接指定来源：
+
 ```
+# npm（registry.npmjs.org/dsh-mac-completion-sound）
+dsh plugin --profile <profile> add dsh-mac-completion-sound
+
+# GitHub 源码（跟随 main 分支）
 dsh plugin --profile <profile> add github:jyz48prsbr-netizen/dsh-mac-completion-sound
 ```
 
