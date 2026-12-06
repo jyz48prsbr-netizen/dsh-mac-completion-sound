@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "macOS completion sound",
-    "description": "Plays one of the sounds built into macOS when an agent turn finishes. Hero by default; Glass, Tink, Purr and five more are selectable in the settings, and a separate cue can be enabled for failed turns. The audio comes from the operating system, so the package ships no audio files and makes no network request.",
+    "description": "Plays one of the sounds built into macOS when an agent turn finishes. In Settings → Completion sound you can pick and preview a sound, set the volume, and enable a separate cue for failed turns. The audio comes from the operating system, so the package ships no audio files and makes no network request.",
     "detail": "docs/DETAIL.md"
   }
 }

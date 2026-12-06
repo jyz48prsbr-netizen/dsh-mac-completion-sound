@@ -48,6 +48,10 @@ dsh plugin --profile <profile> add github:jyz48prsbr-netizen/dsh-mac-completion-
 
 ## 更新记录
 
+### v1.0.3
+
+- 补上 `main` 字段，与其它 DSH 插件的包结构保持一致。
+
 ### v1.0.2
 
 - 新增 Web 设置面板（设置 → 完成提示音）：下拉选择音效、一键试听、音量滑块、出错提示开关与出错音效选择。改动即时生效，无需改配置文件。
