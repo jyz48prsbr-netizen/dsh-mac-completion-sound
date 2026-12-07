@@ -11,12 +11,14 @@
  * cue matters. Playing on the host means it does not depend on the Web page
  * being alive or on the browser tab being audible.
  *
- * A second cue plays when an agent asks the user a structured question (the
- * `user-questions/request` event). It has its own on/off switch and its own
+ * A second cue plays when an agent asks the user a structured question. The
+ * question is detected on the session feed as a `tool/call` named
+ * `ask_user_question` (the narrower `user-questions/request` waterfall never
+ * reaches a plugin context). It has its own on/off switch and its own
  * configurable sound, independent of the completion sound. Runtime counters
- * for that event are exposed through status() so the settings panel can show
- * whether the listener fired and whether a sound was actually played — this
- * makes a silent dialog cue diagnosable without reading the host log.
+ * are exposed through status() so the settings panel can show whether the
+ * listener fired and whether a sound was actually played — this makes a
+ * silent dialog cue diagnosable without reading the host log.
  *
  * The settings panel in the Web UI talks to {@link apply} over a Host RPC
  * endpoint. In manual-save mode the panel stages changes as a draft and only
@@ -28,7 +30,8 @@
  */
 
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 
 /** The macOS system sounds this plugin offers, in display order. */
 const SOUNDS = ['Hero', 'Glass', 'Tink', 'Purr', 'Basso', 'Ping', 'Pop', 'Funk']
@@ -60,12 +63,40 @@ const SOUND_OWNER = Symbol.for('dsh-mac-completion-sound.owner')
 let playCount = 0
 
 /**
+ * Fixed on-disk diagnostics file. The settings panel can only read in-memory
+ * counters through an authenticated RPC, which is awkward when the cue fires
+ * while no panel is open. Writing one line per event to a stable file makes a
+ * silent dialog cue diagnosable after the fact with a single `read`.
+ * Kept under the user's home dir, next to DSH's own data.
+ */
+const DIAG_FILE = `${homedir()}/.dsh/mac-completion-sound-diagnostics.log`
+
+/**
+ * Append one timestamped line to the on-disk diagnostics log. All I/O errors
+ * are swallowed: diagnostics must never disturb the agent turn. Volume is tiny
+ * (a few lines per agent turn), so no rotation is needed for diagnostic use.
+ * @param {string} message - what happened.
+ */
+function logFile(message) {
+  try {
+    const line = `${new Date().toISOString()} ${message}\n`
+    try { appendFileSync(DIAG_FILE, line) } catch (error) {
+      // ENOENT (dir missing): create the file once, then a later append will work.
+      if (error?.code === 'ENOENT') {
+        try { writeFileSync(DIAG_FILE, line) } catch { /* give up quietly */ }
+      }
+      // EACCES or anything else: diagnostics are best-effort, stay silent.
+    }
+  } catch { /* logging must never break a turn */ }
+}
+
+/**
  * Runtime diagnostics for the dialog cue, exposed through status() so a silent
  * cue can be traced from the settings panel. These are in-memory counters,
  * reset when the plugin (re)activates; they are deliberately not persisted.
  */
 const diagnostics = {
-  questionEvents: 0,   // times the user-questions/request listener fired
+  questionEvents: 0,   // times an ask_user_question tool/call was seen
   questionCues: 0,     // times a dialog cue actually reached afplay
   lastQuestionSound: null, // sound name used for the most recent dialog cue
 }
@@ -236,6 +267,7 @@ export function apply(ctx, config = {}) {
     if (file === null) return false
     playCount += 1
     logDiagnostic(ctx, `cue #${playCount} sound=${name}`)
+    logFile(`cue #${playCount} sound=${name} volume=${settings.volume}`)
     play(file, settings.volume)
     return true
   }
@@ -264,12 +296,52 @@ export function apply(ctx, config = {}) {
       'dsh-mac-completion-sound: macOS system sounds are unavailable, no cue will play '
       + `(platform=${process.platform})`,
     )
+    logFile(`activate UNAVAILABLE platform=${process.platform} sound=${settings.completionSound}`)
   } else {
     logDiagnostic(ctx, `activate: sound=${settings.completionSound} volume=${settings.volume} owner claimed`)
+    logFile(`activate sound=${settings.completionSound} volume=${settings.volume} owner claimed`)
   }
 
+  // One dialog can be logged both as a main `tool/call` and as a PTC
+  // `tool/ptc-dispatch`. Remember call ids already handled in this process so
+  // a single question never plays twice.
+  const handledQuestionCalls = new Set()
+
   ctx.on('session/event', (session, event) => {
+    // --- Dialog cue -------------------------------------------------------
+    // An agent asking the user a structured question is recorded on the
+    // session firehose as a `tool/call` (or `tool/ptc-dispatch` for a PTC
+    // sub-call) whose name is `ask_user_question`. Unlike the narrower
+    // `user-questions/request` waterfall — which is dispatched inside the
+    // service's own scope and never reaches a plugin context — this feed is
+    // delivered to every plugin, so the listener always fires.
+    if (event?.type === 'tool/call' || event?.type === 'tool/ptc-dispatch') {
+      const d = event.data
+      if (d?.name !== 'ask_user_question') return
+      // A PTC sub-call that errored never surfaced a real dialog.
+      if (event.type === 'tool/ptc-dispatch' && d.isError === true) return
+      const callId = d.callId ?? d.subCallId
+      if (callId !== undefined) {
+        if (handledQuestionCalls.has(callId)) return
+        // Bound the set so a long-running host cannot grow it without limit.
+        if (handledQuestionCalls.size > 500) handledQuestionCalls.clear()
+        handledQuestionCalls.add(callId)
+      }
+      diagnostics.questionEvents += 1
+      logFile(`question ${event.type} #${diagnostics.questionEvents} enabled=${settings.playOnQuestion} sound=${settings.questionSound}`)
+      logDiagnostic(ctx, `question ${event.type} #${diagnostics.questionEvents} enabled=${settings.playOnQuestion} sound=${settings.questionSound}`)
+      if (settings.playOnQuestion && cue(settings.questionSound)) {
+        diagnostics.questionCues += 1
+        diagnostics.lastQuestionSound = settings.questionSound
+        logFile(`question CUE played #${diagnostics.questionCues} sound=${settings.questionSound}`)
+      } else {
+        logFile(`question NO CUE (enabled=${settings.playOnQuestion})`)
+      }
+      return
+    }
+
     if (event?.type !== 'turn/end') return
+    logFile(`turn/end reason=${event?.data?.reason?.kind ?? 'completed'}`)
 
     const reason = event.data?.reason
     const kind = typeof reason?.kind === 'string' ? reason.kind : 'completed'
@@ -282,28 +354,6 @@ export function apply(ctx, config = {}) {
       cue(settings.errorSound)
     }
   })
-
-  // --- Question cue -------------------------------------------------------
-  // `user-questions/request` is an agent-scoped waterfall event: it fires when
-  // an agent asks the user a structured question. Listen passively and always
-  // call next() so other answerers still handle the request; we only add a cue.
-  //
-  // Cordis scope-filters waterfall dispatch: a non-global listener registered
-  // on the plugin ctx is dropped whenever the event is dispatched through an
-  // agent scope (events.ts `_resolve`: `hook.global || !filter || filter(...)`).
-  // Registering per-agent (via agents.list() + agent/created) was unreliable,
-  // so we register ONCE on the plugin ctx with `{ global: true }`, which makes
-  // the hook bypass the scope filter and receive every dispatch. The owner
-  // guard above still prevents a second fiber from doubling the cue.
-  ctx.on('user-questions/request', async (_request, next) => {
-    diagnostics.questionEvents += 1
-    logDiagnostic(ctx, `question event #${diagnostics.questionEvents} enabled=${settings.playOnQuestion} sound=${settings.questionSound}`)
-    if (settings.playOnQuestion && cue(settings.questionSound)) {
-      diagnostics.questionCues += 1
-      diagnostics.lastQuestionSound = settings.questionSound
-    }
-    return next()
-  }, { global: true })
 
   /**
    * The settings snapshot the panel renders, plus what the OS actually offers.

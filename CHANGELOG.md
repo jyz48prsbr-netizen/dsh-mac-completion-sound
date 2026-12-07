@@ -2,6 +2,12 @@
 
 本文件记录 `dsh-mac-completion-sound` 的版本变更。
 
+## 1.0.9 (2026-12-08)
+
+- **修复弹窗提示音不响**：此前监听的 `user-questions/request` 是在宿主服务私有作用域里派发的 waterfall 事件，插件上下文收不到，导致弹窗时无声。现改为在 `session/event` 事件流里识别 `tool/call`（含 PTC 的 `tool/ptc-dispatch`）中名为 `ask_user_question` 的调用；该事件广播给所有插件，弹窗能稳定触发提示音。按 `callId`/`subCallId` 去重，避免同一次弹窗被记两次而响两声；出错的 PTC 子调用不触发。
+- 新增**磁盘诊断日志** `~/.dsh/mac-completion-sound-diagnostics.log`：逐行记录激活、弹窗事件、播放动作与原因；所有 I/O 异常静默吞掉，不影响 Agent 回合。配合面板的弹窗诊断计数，可在不打开面板时事后排查提示音不响。
+- 真机验证：连续两次弹窗均听到提示音，日志对应 `question tool/call → cue → CUE played` 链路完整。
+
 ## 1.0.8 (2026-12-07)
 
 - 「弹窗选择时也提示」新增**独立音效下拉框与试听**：弹窗音效可与完成音效不同，默认沿用完成音效以兼容旧配置；中英文文案与状态卡同步更新。

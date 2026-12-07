@@ -7,7 +7,7 @@ Agent 一轮任务跑完、或弹出选择对话框让你做选择时，用 macO
 ## 功能
 
 - 监听会话的 `turn/end` 事件，在回合真正结束时播放提示音。
-- 监听 `user-questions/request` 事件，在 Agent 弹出结构化选择对话框时播放提示音；跟随已保存的完成音效，带独立开关（默认开启），被动透传不影响原流程。
+- 监听会话事件流里的 `tool/call`（`ask_user_question`），在 Agent 弹出结构化选择对话框时播放提示音；跟随已保存的完成音效，带独立开关（默认开启），被动观察不影响原流程。
 - 默认音效 **Hero**，可在配置里换成 Glass、Tink、Purr、Basso、Ping、Pop、Funk。
 - 可选：出错、被阻塞、达到输出上限时播放另一种提示音（默认关闭）。
 - 可调音量。
@@ -59,6 +59,11 @@ dsh plugin --profile <profile> add github:jyz48prsbr-netizen/dsh-mac-completion-
 - 音效是系统文件，macOS 大版本之间可能增删个别音效；配置里写了不存在的名字时不会发声，也不会报错。
 
 ## 更新记录
+
+### v1.0.9
+
+- 修复弹窗提示音不响：`user-questions/request` 是宿主服务私有作用域里的事件，插件收不到。现改为在会话事件流里识别 `tool/call`（`ask_user_question`），弹窗能稳定触发提示音。
+- 新增磁盘诊断日志 `~/.dsh/mac-completion-sound-diagnostics.log`，逐行记录弹窗事件与播放动作，便于事后排查。
 
 ### v1.0.8
 
