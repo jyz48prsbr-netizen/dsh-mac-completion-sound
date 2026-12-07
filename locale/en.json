@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "macOS completion sound",
-    "description": "Plays a macOS built-in sound when an agent turn finishes or a choice dialog opens. In Settings → Completion sound you can pick and preview a sound, set the volume, and enable separate cues for failed turns and dialogs. All settings are saved automatically and survive a refresh or restart; the dialog cue follows the completion sound. The audio comes from the operating system, so the package ships no audio files and makes no network request.",
+    "description": "Plays a macOS built-in sound when an agent turn finishes or a choice dialog opens. In Settings → Completion sound you can pick and preview a sound, set the volume, and enable separate cues for failed turns and dialogs; press Save settings to persist, and the choice survives a refresh or restart. The dialog cue follows the completion sound. The audio comes from the operating system, so the package ships no audio files and makes no network request.",
     "detail": "docs/DETAIL.md"
   }
 }

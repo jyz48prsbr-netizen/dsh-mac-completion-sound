@@ -12,14 +12,19 @@ window.__ModuleLoader__.load({
       zh: {
         nav: '完成提示音',
         title: '完成提示音',
-        desc: 'Agent 一轮任务结束或弹出选择对话框时，用 macOS 系统自带音效播放一声提示。设置会自动保存，刷新或重启后仍生效。音频由系统提供，不占体积、不联网。',
+        desc: 'Agent 一轮任务结束或弹出选择对话框时，用 macOS 系统自带音效播放一声提示。改好设置后点「保存」即写入，刷新或重启后仍生效。音频由系统提供，不占体积、不联网。',
         soundLabel: '完成音效',
+        subCompletion: '任务完成时播放，选一个你喜欢的音效',
         preview: '试听',
         errorLabel: '出错时也提示',
         errorSoundLabel: '出错音效',
+        subError: '出错、被阻塞或达到输出上限时，用另一种音效提醒',
         questionLabel: '弹窗选择时也提示',
+        subQuestion: 'Agent 弹出选择对话框时播放，跟随完成音效',
         volumeLabel: '音量',
+        subVolume: '统一控制所有提示音的音量大小',
         statusTitle: '当前状态',
+        subStatus: '以下是已保存的设置',
         statusSound: '完成音效',
         statusError: '出错提示',
         statusQuestion: '弹窗提示',
@@ -31,20 +36,29 @@ window.__ModuleLoader__.load({
         unsupported: '不支持（仅 macOS）',
         missingMark: '（此系统上不存在）',
         saving: '处理中…',
-        note: '设置会自动保存，刷新界面或重启后仍生效，影响下一轮任务。弹窗提示跟随完成音效。音效来自 /System/Library/Sounds/。',
+        save: '保存设置',
+        revert: '放弃更改',
+        unsaved: '有未保存的更改：点「保存设置」后生效，刷新或重启会丢失未保存的更改。',
+        savedOk: '已保存',
+        note: '弹窗提示跟随完成音效。音效来自 /System/Library/Sounds/。',
         errPrefix: '操作失败：',
       },
       en: {
         nav: 'Completion sound',
         title: 'Completion sound',
-        desc: 'Plays a macOS built-in sound when an agent turn finishes or a choice dialog opens. Settings are saved automatically and survive a refresh or restart. The audio comes from the system, so it adds no package weight and makes no network request.',
+        desc: 'Plays a macOS built-in sound when an agent turn finishes or a choice dialog opens. Set it up, press Save, and it survives a refresh or restart. The audio comes from the system, so it adds no package weight and makes no network request.',
         soundLabel: 'Completion sound',
+        subCompletion: 'Played when a task finishes — pick the sound you like',
         preview: 'Preview',
         errorLabel: 'Also cue on failure',
         errorSoundLabel: 'Failure sound',
+        subError: 'Play a different sound on failure, block, or output limit',
         questionLabel: 'Cue when a choice dialog opens',
+        subQuestion: 'Played when a choice dialog opens, follows the completion sound',
         volumeLabel: 'Volume',
+        subVolume: 'Master volume for all cues',
         statusTitle: 'Current settings',
+        subStatus: 'These are the saved settings',
         statusSound: 'Completion sound',
         statusError: 'Failure cue',
         statusQuestion: 'Dialog cue',
@@ -56,9 +70,63 @@ window.__ModuleLoader__.load({
         unsupported: 'Unsupported (macOS only)',
         missingMark: ' (not present on this system)',
         saving: 'Working…',
-        note: 'Changes are saved automatically and survive a panel refresh or restart. The dialog cue follows the completion sound. Sounds come from /System/Library/Sounds/.',
+        save: 'Save settings',
+        revert: 'Discard changes',
+        unsaved: 'Unsaved changes: press Save settings to apply. Refreshing or restarting will discard them.',
+        savedOk: 'Saved',
+        note: 'The dialog cue follows the completion sound. Sounds come from /System/Library/Sounds/.',
         errPrefix: 'Failed: ',
       },
+    }
+
+    // Lightweight inline SVG icon set (Lucide-style stroke paths).
+    const ICONS = {
+      check: ['M20 6 9 17l-5-5'],
+      bell: ['M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9', 'M13.73 21a2 2 0 0 1-3.46 0'],
+      volume: ['M11 5 6 9H2v6h4l5 4V5z', 'M19.07 4.93a10 10 0 0 1 0 14.14', 'M15.54 8.46a5 5 0 0 1 0 7.07'],
+      alert: ['M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z', 'M12 9v4', 'M12 17h.01'],
+      message: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
+      play: ['M5 3l14 9-14 9V3z'],
+      info: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 16v-4', 'M12 8h.01'],
+      save: ['M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z', 'M17 21v-8H7v8', 'M7 3v5h8'],
+      undo: ['M3 7v6h6', 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'],
+    }
+
+    function Icon({ name, size, color }) {
+      const paths = ICONS[name] || ICONS.info
+      return h('svg', {
+        width: size || 18, height: size || 18, viewBox: '0 0 24 24', fill: 'none',
+        stroke: color || 'currentColor', strokeWidth: 2, strokeLinecap: 'round',
+        strokeLinejoin: 'round', style: { flexShrink: 0, display: 'block' },
+      }, paths.map(function (d, i) { return h('path', { key: i, d: d }) }))
+    }
+
+    function Card({ icon, title, subtitle, children, accentBg, accentColor }) {
+      return h('div', {
+        style: {
+          border: '1px solid var(--dsw-alias-border-l2, #e5e6eb)', borderRadius: 12,
+          padding: '14px 16px', marginBottom: 12,
+          background: 'var(--dsw-alias-fill-1, rgba(127,127,127,.04))',
+        },
+      },
+        h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 11, marginBottom: 12 } },
+          h('div', {
+            style: {
+              width: 32, height: 32, borderRadius: 9, flexShrink: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: accentBg || 'rgba(51,112,255,.12)',
+              color: accentColor || 'var(--dsw-alias-brand-primary, #3370ff)',
+            },
+          }, h(Icon, { name: icon, size: 18 })),
+          h('div', { style: { flex: 1, minWidth: 0, paddingTop: 1 } },
+            h('div', { style: { fontSize: 14, fontWeight: 600, lineHeight: 1.35 } }, title),
+            subtitle
+              ? h('div', { style: { fontSize: 12, opacity: 0.6, marginTop: 3, lineHeight: 1.45 } }, subtitle)
+              : null
+          )
+        ),
+        children
+      )
     }
 
     function Switch({ on, onClick, label }) {
@@ -66,27 +134,41 @@ window.__ModuleLoader__.load({
         role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': label,
         onClick: onClick,
         style: {
-          display: 'inline-flex', alignItems: 'center', width: 36, height: 20,
-          borderRadius: 10, padding: 2, boxSizing: 'border-box', flexShrink: 0,
+          display: 'inline-flex', alignItems: 'center', width: 40, height: 22,
+          borderRadius: 11, padding: 2, boxSizing: 'border-box', flexShrink: 0,
           cursor: 'pointer',
-          background: on ? 'var(--dsw-alias-brand-primary, #3370ff)' : 'var(--dsw-alias-border-l3, #888)',
-          transition: 'background .15s',
+          background: on ? 'var(--dsw-alias-brand-primary, #3370ff)' : 'var(--dsw-alias-border-l3, #c9cdd4)',
+          transition: 'background .18s',
         },
       },
         h('span', {
           style: {
-            width: 16, height: 16, borderRadius: '50%', background: '#fff',
-            transform: on ? 'translateX(16px)' : 'translateX(0)',
-            transition: 'transform .15s', boxShadow: '0 1px 2px rgba(0,0,0,.25)',
+            width: 18, height: 18, borderRadius: '50%', background: '#fff',
+            transform: on ? 'translateX(18px)' : 'translateX(0)',
+            transition: 'transform .18s', boxShadow: '0 1px 3px rgba(0,0,0,.22)',
           },
         })
       )
     }
 
+    // Only these five fields are editable / persisted; other status fields
+    // (sounds, missing, supported) are read-only from the host.
+    function pick(v) {
+      return {
+        completionSound: v?.completionSound || 'Hero',
+        errorSound: v?.errorSound || 'Basso',
+        playOnError: v?.playOnError === true,
+        playOnQuestion: v?.playOnQuestion !== false,
+        volume: typeof v?.volume === 'number' ? v.volume : 1,
+      }
+    }
+
     function Panel({ t, rpc, initial }) {
       const [status, setStatus] = useState(initial || null)
+      const [draft, setDraft] = useState(pick(initial))
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
+      const [savedFlash, setSavedFlash] = useState(false)
       const alive = useRef(true)
       useEffect(function () { alive.current = true; return function () { alive.current = false } }, [])
 
@@ -110,118 +192,223 @@ window.__ModuleLoader__.load({
       }, [rpc, t])
 
       // Pull the real settings once on mount; the injected value is a placeholder.
-      useEffect(function () { call('status') }, [call])
+      useEffect(function () {
+        (async function () {
+          const v = await call('status')
+          if (v && alive.current) setDraft(pick(v))
+        })()
+      }, [call])
 
       const sounds = status?.sounds || []
       const missing = status?.missing || []
-      const current = status?.completionSound || 'Hero'
-      const currentError = status?.errorSound || 'Basso'
-      const volume = typeof status?.volume === 'number' ? status.volume : 1
+      const current = draft.completionSound
+      const currentError = draft.errorSound
+      const volume = draft.volume
+      const playOnError = draft.playOnError
+      const playOnQuestion = draft.playOnQuestion
 
-      const rowStyle = {
-        display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px',
-        border: '1px solid var(--dsw-alias-border-l2, #ddd)', borderRadius: 8,
-        background: 'transparent', fontSize: 14,
+      const dirty = JSON.stringify(pick(draft)) !== JSON.stringify(pick(status))
+
+      const update = function (patch) { setDraft(function (d) { return { ...d, ...patch } }) }
+      const save = async function () {
+        const v = await call('save', { settings: pick(draft) })
+        if (v && alive.current) {
+          setDraft(pick(v))
+          setSavedFlash(true)
+          setTimeout(function () { if (alive.current) setSavedFlash(false) }, 1800)
+        }
+      }
+      const revert = function () { setDraft(pick(status)); setError('') }
+
+      const brand = 'var(--dsw-alias-brand-primary, #3370ff)'
+      const line = '1px solid var(--dsw-alias-border-l2, #e5e6eb)'
+
+      const selectStyle = {
+        flex: 1, minWidth: 0, padding: '7px 10px', borderRadius: 8, fontSize: 13,
+        border: line, background: 'var(--dsw-alias-fill-2, transparent)', color: 'inherit',
+        outline: 'none', cursor: busy ? 'default' : 'pointer',
       }
       const btnStyle = {
-        padding: '6px 12px', borderRadius: 6, cursor: busy ? 'default' : 'pointer', fontSize: 13,
-        border: '1px solid var(--dsw-alias-border-l2, #ddd)',
-        background: 'transparent', color: 'inherit', opacity: busy ? 0.6 : 1,
+        display: 'inline-flex', alignItems: 'center', gap: 5,
+        padding: '7px 12px', borderRadius: 8, fontSize: 13, fontWeight: 500,
+        cursor: busy ? 'default' : 'pointer',
+        border: '1px solid ' + brand, background: 'transparent', color: brand,
+        opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap', transition: 'background .15s',
       }
-      const selectStyle = {
-        padding: '4px 6px', borderRadius: 6, fontSize: 13,
-        border: '1px solid var(--dsw-alias-border-l2, #ddd)',
-        background: 'transparent', color: 'inherit',
+      const toggleRow = {
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
       }
 
-      return h('div', { style: { padding: '8px 4px', color: 'var(--dsw-alias-label-primary)' } },
-        h('h3', { style: { margin: '0 0 4px', fontSize: 16 } }, t('title')),
-        h('p', { style: { margin: '0 0 16px', opacity: 0.75, fontSize: 13, lineHeight: 1.5 } }, t('desc')),
-
-        // Completion sound picker
-        h('div', Object.assign({}, rowStyle, { marginBottom: 10 }),
-          h('span', { style: { flex: 1 } }, t('soundLabel')),
+      function soundPicker(value, onChange, onPreview, markMissing) {
+        return h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
           h('select', {
-            value: current,
-            disabled: busy,
-            onChange: function (ev) { call('sound', { completionSound: ev.target.value }) },
-            style: selectStyle,
+            value: value, disabled: busy, onChange: onChange, style: selectStyle,
           }, sounds.map(function (name) {
             return h('option', { key: name, value: name },
-              name + (missing.indexOf(name) >= 0 ? t('missingMark') : ''))
+              name + (markMissing && missing.indexOf(name) >= 0 ? t('missingMark') : ''))
           })),
           h('button', {
-            type: 'button', disabled: busy, style: btnStyle,
-            onClick: function () { call('preview', { sound: current }) },
-          }, t('preview'))
+            type: 'button', disabled: busy, style: btnStyle, onClick: onPreview,
+          }, h(Icon, { name: 'play', size: 13, color: brand }), t('preview'))
+        )
+      }
+
+      return h('div', { style: { padding: '6px 2px', color: 'var(--dsw-alias-label-primary)' } },
+        // Header
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 11, marginBottom: 10 } },
+          h('div', {
+            style: {
+              width: 38, height: 38, borderRadius: 11, flexShrink: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'linear-gradient(135deg, ' + brand + ', rgba(51,112,255,.55))',
+              color: '#fff', boxShadow: '0 3px 10px rgba(51,112,255,.28)',
+            },
+          }, h(Icon, { name: 'bell', size: 21 })),
+          h('div', { style: { minWidth: 0 } },
+            h('h3', { style: { margin: 0, fontSize: 17, fontWeight: 650, lineHeight: 1.3 } }, t('title')),
+            h('div', { style: { fontSize: 12, opacity: 0.6, marginTop: 2 } }, t('nav'))
+          )
+        ),
+        h('p', { style: { margin: '0 0 16px', opacity: 0.75, fontSize: 13, lineHeight: 1.6 } }, t('desc')),
+
+        // Completion sound
+        h(Card, { icon: 'check', title: t('soundLabel'), subtitle: t('subCompletion') },
+          soundPicker(
+            current,
+            function (ev) { update({ completionSound: ev.target.value }) },
+            function () { call('preview', { sound: current }) },
+            true
+          )
         ),
 
         // Volume
-        h('div', Object.assign({}, rowStyle, { marginBottom: 10 }),
-          h('span', { style: { flex: 1 } }, t('volumeLabel')),
-          h('input', {
-            type: 'range', min: 0, max: 1, step: 0.05, value: volume, disabled: busy,
-            onChange: function (ev) { call('volume', { volume: Number(ev.target.value) }) },
-            style: { width: 140 },
-          }),
-          h('span', { style: { width: 38, textAlign: 'right', opacity: 0.75, fontSize: 13 } },
-            Math.round(volume * 100) + '%')
+        h(Card, { icon: 'volume', title: t('volumeLabel'), subtitle: t('subVolume') },
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: 12 } },
+            h('input', {
+              type: 'range', min: 0, max: 1, step: 0.05, value: volume, disabled: busy,
+              onChange: function (ev) { update({ volume: Number(ev.target.value) }) },
+              style: { flex: 1, accentColor: brand, cursor: busy ? 'default' : 'pointer' },
+            }),
+            h('span', {
+              style: {
+                minWidth: 52, textAlign: 'center', fontSize: 13, fontWeight: 600,
+                color: brand, padding: '4px 8px', borderRadius: 7,
+                background: 'rgba(51,112,255,.1)', fontVariantNumeric: 'tabular-nums',
+              },
+            }, Math.round(volume * 100) + '%')
+          )
         ),
 
-        // Failure cue toggle
-        h('div', Object.assign({}, rowStyle, { marginBottom: 10 }),
-          h('span', { style: { flex: 1 } }, t('errorLabel')),
-          h(Switch, {
-            on: status?.playOnError === true, label: t('errorLabel'),
-            onClick: function () { call('playOnError', { value: !(status?.playOnError === true) }) },
-          })
+        // Error cue
+        h(Card, {
+          icon: 'alert', title: t('errorLabel'), subtitle: t('subError'),
+          accentBg: 'rgba(245,63,63,.12)', accentColor: '#f53f3f',
+        },
+          h('div', toggleRow,
+            h('span', { style: { fontSize: 13, opacity: 0.85 } },
+              playOnError ? t('on') : t('off')),
+            h(Switch, {
+              on: playOnError, label: t('errorLabel'),
+              onClick: function () { update({ playOnError: !playOnError }) },
+            })
+          ),
+          playOnError ? h('div', { style: { marginTop: 12, opacity: 1 } },
+            soundPicker(
+              currentError,
+              function (ev) { update({ errorSound: ev.target.value }) },
+              function () { call('preview', { sound: currentError }) },
+              false
+            )
+          ) : null
         ),
 
-        // Failure sound, only meaningful when the toggle is on
-        h('div', Object.assign({}, rowStyle, { marginBottom: 16, opacity: status?.playOnError ? 1 : 0.5 }),
-          h('span', { style: { flex: 1 } }, t('errorSoundLabel')),
-          h('select', {
-            value: currentError,
-            disabled: busy || status?.playOnError !== true,
-            onChange: function (ev) { call('errorSound', { errorSound: ev.target.value }) },
-            style: selectStyle,
-          }, sounds.map(function (name) {
-            return h('option', { key: name, value: name }, name)
-          })),
+        // Question-dialog cue
+        h(Card, { icon: 'message', title: t('questionLabel'), subtitle: t('subQuestion') },
+          h('div', toggleRow,
+            h('span', { style: { fontSize: 13, opacity: 0.85 } },
+              playOnQuestion ? t('on') : t('off')),
+            h(Switch, {
+              on: playOnQuestion, label: t('questionLabel'),
+              onClick: function () { update({ playOnQuestion: !playOnQuestion }) },
+            })
+          )
+        ),
+
+        // Unsaved-changes banner
+        dirty ? h('div', {
+          style: {
+            display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, lineHeight: 1.5,
+            color: '#d46b08', background: 'rgba(250,140,22,.1)',
+            border: '1px solid rgba(250,140,22,.35)', borderRadius: 9,
+            padding: '9px 12px', marginBottom: 12,
+          },
+        }, h(Icon, { name: 'info', size: 15, color: '#d46b08' }), t('unsaved')) : null,
+
+        // Save / discard actions
+        h('div', { style: { display: 'flex', gap: 10, marginBottom: 14 } },
           h('button', {
-            type: 'button', disabled: busy || status?.playOnError !== true, style: btnStyle,
-            onClick: function () { call('preview', { sound: currentError }) },
-          }, t('preview'))
+            type: 'button', disabled: busy || !dirty,
+            style: {
+              display: 'inline-flex', alignItems: 'center', gap: 7, flex: 1,
+              justifyContent: 'center', padding: '10px 14px', borderRadius: 9,
+              fontSize: 14, fontWeight: 600,
+              cursor: busy || !dirty ? 'default' : 'pointer',
+              border: 'none',
+              background: savedFlash ? '#00b42a' : brand, color: '#fff',
+              opacity: busy || (!dirty && !savedFlash) ? 0.5 : 1,
+              transition: 'background .18s, opacity .18s',
+            },
+            onClick: save,
+          },
+            h(Icon, { name: savedFlash ? 'check' : 'save', size: 16, color: '#fff' }),
+            savedFlash ? t('savedOk') : t('save')
+          ),
+          h('button', {
+            type: 'button', disabled: busy || !dirty,
+            style: {
+              display: 'inline-flex', alignItems: 'center', gap: 7,
+              padding: '10px 14px', borderRadius: 9, fontSize: 14, fontWeight: 500,
+              cursor: busy || !dirty ? 'default' : 'pointer',
+              border: line, background: 'transparent', color: 'inherit',
+              opacity: busy || !dirty ? 0.5 : 1,
+            },
+            onClick: revert,
+          }, h(Icon, { name: 'undo', size: 15 }), t('revert'))
         ),
 
-        // Question dialog cue toggle (follows the completion sound)
-        h('div', Object.assign({}, rowStyle, { marginBottom: 16 }),
-          h('span', { style: { flex: 1 } }, t('questionLabel')),
-          h(Switch, {
-            on: status?.playOnQuestion !== false, label: t('questionLabel'),
-            onClick: function () { call('playOnQuestion', { value: !(status?.playOnQuestion !== false) }) },
-          })
-        ),
-
-        // Status summary
-        h('div', { style: { border: '1px solid var(--dsw-alias-border-l2, #ddd)', borderRadius: 8, padding: '10px 12px', marginBottom: 12 } },
-          h('div', { style: { fontSize: 13, opacity: 0.8, marginBottom: 8 } }, t('statusTitle')),
-          [
-            [t('statusSound'), current],
-            [t('statusError'), (status?.playOnError === true ? t('on') : t('off')) + ' · ' + currentError],
-            [t('statusQuestion'), status?.playOnQuestion !== false ? t('on') + ' · ' + current : t('off')],
-            [t('statusVolume'), Math.round(volume * 100) + '%'],
+        // Status summary (saved values)
+        h(Card, { icon: 'info', title: t('statusTitle'), subtitle: t('subStatus') },
+          h('div', {
+            style: {
+              display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 14px',
+              borderTop: line, paddingTop: 12,
+            },
+          }, [
+            [t('statusSound'), status?.completionSound],
+            [t('statusError'), (status?.playOnError === true ? t('on') : t('off')) + ' · ' + status?.errorSound],
+            [t('statusQuestion'), status?.playOnQuestion !== false ? t('on') + ' · ' + status?.completionSound : t('off')],
+            [t('statusVolume'), Math.round((typeof status?.volume === 'number' ? status.volume : 1) * 100) + '%'],
             [t('statusPlatform'), status?.supported ? t('supported') : t('unsupported')],
           ].map(function (pair) {
-            return h('div', { key: pair[0], style: { display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontSize: 13 } },
-              h('span', { style: { opacity: 0.8 } }, pair[0]),
-              h('span', {}, pair[1]))
-          })
+            return h('div', { key: pair[0], style: { minWidth: 0 } },
+              h('div', { style: { fontSize: 12, opacity: 0.6, marginBottom: 3 } }, pair[0]),
+              h('div', {
+                style: {
+                  fontSize: 13, fontWeight: 600, color: brand,
+                  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                },
+              }, pair[1]))
+          }))
         ),
 
-        busy ? h('div', { style: { opacity: 0.6, fontSize: 12, marginBottom: 6 } }, t('saving')) : null,
-        error ? h('div', { style: { color: '#f53f3f', fontSize: 12, marginBottom: 6 } }, error) : null,
-        h('div', { style: { opacity: 0.55, fontSize: 12 } }, t('note'))
+        busy ? h('div', { style: { opacity: 0.6, fontSize: 12, margin: '2px 4px 8px' } }, t('saving')) : null,
+        error ? h('div', {
+          style: {
+            color: '#f53f3f', fontSize: 12, margin: '2px 4px 8px',
+            padding: '8px 10px', borderRadius: 8, background: 'rgba(245,63,63,.08)',
+          },
+        }, error) : null,
+        h('div', { style: { opacity: 0.5, fontSize: 12, lineHeight: 1.5, margin: '4px 4px 0' } }, t('note'))
       )
     }
 

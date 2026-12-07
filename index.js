@@ -16,9 +16,10 @@
  * stay in sync across reloads. That cue has its own on/off switch.
  *
  * The settings panel in the Web UI talks to {@link apply} over a Host RPC
- * endpoint. Every change is persisted through DSH's `configEditor` service,
- * so a user can pick a sound, preview it, and have the choice survive a panel
- * refresh or a full application restart without editing any file by hand.
+ * endpoint. In manual-save mode the panel stages changes as a draft and only
+ * persists the whole snapshot through DSH's `configEditor` service when the
+ * user presses Save, so the choice survives a panel refresh or a full
+ * application restart without editing any file by hand.
  *
  * @module dsh-mac-completion-sound
  */
@@ -142,9 +143,9 @@ function normalizeSound(value, fallback) {
  * @param {object} [config] - this bundle's row configuration.
  */
 export function apply(ctx, config = {}) {
-  // Live settings, seeded from the persisted row. The panel writes these
-  // through the RPC endpoint below, which also persists them via configEditor
-  // so a refresh or restart reads the same values back.
+  // Live settings, seeded from the persisted row. The panel reads these through
+  // the RPC endpoint below; the `save` action persists the whole draft at once
+  // via configEditor so a refresh or restart reads the same values back.
   const settings = {
     completionSound: normalizeSound(config.completionSound, 'Hero'),
     errorSound: normalizeSound(config.errorSound, 'Basso'),
@@ -176,6 +177,30 @@ export function apply(ctx, config = {}) {
       // Keep our in-memory seed aligned so a later status() in this same fiber
       // reflects what was just written (the plugin may restart and re-apply).
       config[field] = value
+      return null
+    } catch (error) {
+      return { code: 'save-failed', message: String(error?.message ?? error) }
+    }
+  }
+
+  /**
+   * Persist a whole settings snapshot in one configEditor edit. Used by the
+   * manual-save panel: nothing is written until the user presses Save, then all
+   * fields land together (atomic from the profile file's point of view).
+   *
+   * @param {object} values - the complete settings object to write.
+   * @returns {Promise<{code: string, message: string} | null>}
+   */
+  async function persistAll(values) {
+    try {
+      const entry = ctx.fiber?.entry
+      const editor = ctx.get('configEditor')
+      if (entry === undefined || editor === undefined) {
+        return { code: 'not-persistable', message: 'Configuration cannot be saved in this profile.' }
+      }
+      const current = (config && typeof config === 'object') ? config : {}
+      await editor.edit(entry, () => ({ ...current, ...values }))
+      Object.assign(config, values)
       return null
     } catch (error) {
       return { code: 'save-failed', message: String(error?.message ?? error) }
@@ -346,6 +371,22 @@ export function apply(ctx, config = {}) {
         settings.volume = next
         const failure = await persist('volume', next)
         if (failure) { settings.volume = previous; return failed(failure) }
+        return ok()
+      },
+      /** Validate and persist the entire draft in one shot (manual save mode). */
+      save: async (payload) => {
+        const draft = payload?.settings
+        if (!draft || typeof draft !== 'object') return failed({ code: 'bad-request', message: 'Invalid settings.' })
+        const next = {
+          completionSound: normalizeSound(draft.completionSound, settings.completionSound),
+          errorSound: normalizeSound(draft.errorSound, settings.errorSound),
+          playOnError: draft.playOnError === true,
+          playOnQuestion: draft.playOnQuestion !== false,
+          volume: clampVolume(draft.volume ?? settings.volume),
+        }
+        const failure = await persistAll(next)
+        if (failure) return failed(failure)
+        Object.assign(settings, next)
         return ok()
       },
       /** Play a sound once so the user can hear the choice before saving it. */
