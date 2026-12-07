@@ -8,4 +8,5 @@
         completionSound: Hero
         errorSound: Basso
         playOnError: false
+        playOnQuestion: true
         volume: 1

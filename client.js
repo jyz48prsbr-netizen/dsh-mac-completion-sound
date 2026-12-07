@@ -12,15 +12,17 @@ window.__ModuleLoader__.load({
       zh: {
         nav: '完成提示音',
         title: '完成提示音',
-        desc: 'Agent 一轮任务结束时，用 macOS 系统自带音效播放一声提示。音频由系统提供，不占体积、不联网。',
+        desc: 'Agent 一轮任务结束或弹出选择对话框时，用 macOS 系统自带音效播放一声提示。设置会自动保存，刷新或重启后仍生效。音频由系统提供，不占体积、不联网。',
         soundLabel: '完成音效',
         preview: '试听',
         errorLabel: '出错时也提示',
         errorSoundLabel: '出错音效',
+        questionLabel: '弹窗选择时也提示',
         volumeLabel: '音量',
         statusTitle: '当前状态',
         statusSound: '完成音效',
         statusError: '出错提示',
+        statusQuestion: '弹窗提示',
         statusVolume: '音量',
         statusPlatform: '平台',
         on: '开启',
@@ -29,21 +31,23 @@ window.__ModuleLoader__.load({
         unsupported: '不支持（仅 macOS）',
         missingMark: '（此系统上不存在）',
         saving: '处理中…',
-        note: '设置即时生效，影响下一轮任务。音效来自 /System/Library/Sounds/。',
+        note: '设置会自动保存，刷新界面或重启后仍生效，影响下一轮任务。弹窗提示跟随完成音效。音效来自 /System/Library/Sounds/。',
         errPrefix: '操作失败：',
       },
       en: {
         nav: 'Completion sound',
         title: 'Completion sound',
-        desc: 'Plays one of the sounds built into macOS when an agent turn finishes. The audio comes from the system, so it adds no package weight and makes no network request.',
+        desc: 'Plays a macOS built-in sound when an agent turn finishes or a choice dialog opens. Settings are saved automatically and survive a refresh or restart. The audio comes from the system, so it adds no package weight and makes no network request.',
         soundLabel: 'Completion sound',
         preview: 'Preview',
         errorLabel: 'Also cue on failure',
         errorSoundLabel: 'Failure sound',
+        questionLabel: 'Cue when a choice dialog opens',
         volumeLabel: 'Volume',
         statusTitle: 'Current settings',
         statusSound: 'Completion sound',
         statusError: 'Failure cue',
+        statusQuestion: 'Dialog cue',
         statusVolume: 'Volume',
         statusPlatform: 'Platform',
         on: 'On',
@@ -52,7 +56,7 @@ window.__ModuleLoader__.load({
         unsupported: 'Unsupported (macOS only)',
         missingMark: ' (not present on this system)',
         saving: 'Working…',
-        note: 'Changes apply to the next turn. Sounds come from /System/Library/Sounds/.',
+        note: 'Changes are saved automatically and survive a panel refresh or restart. The dialog cue follows the completion sound. Sounds come from /System/Library/Sounds/.',
         errPrefix: 'Failed: ',
       },
     }
@@ -190,12 +194,22 @@ window.__ModuleLoader__.load({
           }, t('preview'))
         ),
 
+        // Question dialog cue toggle (follows the completion sound)
+        h('div', Object.assign({}, rowStyle, { marginBottom: 16 }),
+          h('span', { style: { flex: 1 } }, t('questionLabel')),
+          h(Switch, {
+            on: status?.playOnQuestion !== false, label: t('questionLabel'),
+            onClick: function () { call('playOnQuestion', { value: !(status?.playOnQuestion !== false) }) },
+          })
+        ),
+
         // Status summary
         h('div', { style: { border: '1px solid var(--dsw-alias-border-l2, #ddd)', borderRadius: 8, padding: '10px 12px', marginBottom: 12 } },
           h('div', { style: { fontSize: 13, opacity: 0.8, marginBottom: 8 } }, t('statusTitle')),
           [
             [t('statusSound'), current],
             [t('statusError'), (status?.playOnError === true ? t('on') : t('off')) + ' · ' + currentError],
+            [t('statusQuestion'), status?.playOnQuestion !== false ? t('on') + ' · ' + current : t('off')],
             [t('statusVolume'), Math.round(volume * 100) + '%'],
             [t('statusPlatform'), status?.supported ? t('supported') : t('unsupported')],
           ].map(function (pair) {
@@ -214,7 +228,7 @@ window.__ModuleLoader__.load({
     /** Placeholder shown until the first RPC round-trip returns real settings. */
     function initialStatus() {
       return {
-        completionSound: 'Hero', errorSound: 'Basso', playOnError: false, volume: 1,
+        completionSound: 'Hero', errorSound: 'Basso', playOnError: false, playOnQuestion: true, volume: 1,
         sounds: ['Hero', 'Glass', 'Tink', 'Purr', 'Basso', 'Ping', 'Pop', 'Funk'],
         missing: [], supported: true,
       }

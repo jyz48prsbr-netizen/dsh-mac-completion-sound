@@ -1,15 +1,17 @@
 # macOS 完成提示音 / macOS completion sound
 
-Agent 一轮任务跑完时，用 macOS 系统自带的音效播放一声提示。
+Agent 一轮任务跑完、或弹出选择对话框让你做选择时，用 macOS 系统自带的音效播放一声提示。
 
 音频直接读取 `/System/Library/Sounds/` 下的系统文件，由 `afplay` 播放。**插件包内不含任何音频文件**，也不发起网络请求。
 
 ## 功能
 
 - 监听会话的 `turn/end` 事件，在回合真正结束时播放提示音。
+- 监听 `user-questions/request` 事件，在 Agent 弹出结构化选择对话框时播放提示音；跟随已保存的完成音效，带独立开关（默认开启），被动透传不影响原流程。
 - 默认音效 **Hero**，可在配置里换成 Glass、Tink、Purr、Basso、Ping、Pop、Funk。
 - 可选：出错、被阻塞、达到输出上限时播放另一种提示音（默认关闭）。
 - 可调音量。
+- 在「设置 → 完成提示音」面板里所做的修改会**自动保存**，刷新面板或重启应用后仍保持你的选择，不再回退默认值。
 - 播放走宿主进程而非网页，因此窗口在后台或未聚焦时同样会响。
 
 ## 配置
@@ -21,7 +23,10 @@ Agent 一轮任务跑完时，用 macOS 系统自带的音效播放一声提示�
 | `completionSound` | `Hero` | 成功完成时播放的系统音效名 |
 | `errorSound` | `Basso` | 出错时播放的音效名 |
 | `playOnError` | `false` | 是否在出错时播放提示音 |
+| `playOnQuestion` | `true` | 弹出选择对话框时是否播放提示音（跟随完成音效） |
 | `volume` | `1` | 音量，0 到 1 |
+
+面板里的每次修改都会通过 DSH 的 `configEditor` 写回本插件配置行并持久化，无需手动改文件；落盘失败时面板会提示错误并保留原值。
 
 可选音效名：`Hero`、`Glass`、`Tink`、`Purr`、`Basso`、`Ping`、`Pop`、`Funk`。
 
@@ -53,6 +58,16 @@ dsh plugin --profile <profile> add github:jyz48prsbr-netizen/dsh-mac-completion-
 - 音效是系统文件，macOS 大版本之间可能增删个别音效；配置里写了不存在的名字时不会发声，也不会报错。
 
 ## 更新记录
+
+### v1.0.5
+
+- 修复设置不持久化：所有面板修改通过 `configEditor` 落盘，刷新/重启后保持用户选择。
+- 新增弹窗选择提示音（`user-questions/request`，跟随完成音效，带独立开关，默认开启）。
+- 改为播放时解析音效文件，启动时不存在的音效切换后立即生效。
+
+### v1.0.4
+
+- 同步发布到 npm，补齐 `repository`/`homepage`/`bugs` 与 `publishConfig` 元数据。
 
 ### v1.0.3
 

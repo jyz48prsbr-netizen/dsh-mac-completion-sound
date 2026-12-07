@@ -11,9 +11,14 @@
  * cue matters. Playing on the host means it does not depend on the Web page
  * being alive or on the browser tab being audible.
  *
+ * A second cue plays when an agent asks the user a structured question (the
+ * `user-questions/request` event), using the saved completion sound so the two
+ * stay in sync across reloads. That cue has its own on/off switch.
+ *
  * The settings panel in the Web UI talks to {@link apply} over a Host RPC
- * endpoint, so a user can pick a sound and preview it without editing any
- * configuration file.
+ * endpoint. Every change is persisted through DSH's `configEditor` service,
+ * so a user can pick a sound, preview it, and have the choice survive a panel
+ * refresh or a full application restart without editing any file by hand.
  *
  * @module dsh-mac-completion-sound
  */
@@ -137,13 +142,60 @@ function normalizeSound(value, fallback) {
  * @param {object} [config] - this bundle's row configuration.
  */
 export function apply(ctx, config = {}) {
-  // Live settings. The panel writes these through the RPC endpoint below, so a
-  // change applies to the next turn without a restart.
+  // Live settings, seeded from the persisted row. The panel writes these
+  // through the RPC endpoint below, which also persists them via configEditor
+  // so a refresh or restart reads the same values back.
   const settings = {
     completionSound: normalizeSound(config.completionSound, 'Hero'),
     errorSound: normalizeSound(config.errorSound, 'Basso'),
     playOnError: config.playOnError === true,
+    playOnQuestion: config.playOnQuestion !== false, // default on: the user asked for this cue
     volume: clampVolume(config.volume ?? 1),
+  }
+
+  /**
+   * Persist one setting into this bundle's own config row through DSH's
+   * configEditor service. The editor keeps the rest of the profile file,
+   * validates the candidate and serializes the write; it never rewrites the
+   * profile by hand. Returns `null` on success or an error descriptor on
+   * failure, so callers can report a rejection instead of claiming success.
+   *
+   * @param {string} field - config key to write.
+   * @param {unknown} value - the new value.
+   * @returns {Promise<{code: string, message: string} | null>}
+   */
+  async function persist(field, value) {
+    try {
+      const entry = ctx.fiber?.entry
+      const editor = ctx.get('configEditor')
+      if (entry === undefined || editor === undefined) {
+        return { code: 'not-persistable', message: 'Configuration cannot be saved in this profile.' }
+      }
+      const current = (config && typeof config === 'object') ? config : {}
+      await editor.edit(entry, () => ({ ...current, [field]: value }))
+      // Keep our in-memory seed aligned so a later status() in this same fiber
+      // reflects what was just written (the plugin may restart and re-apply).
+      config[field] = value
+      return null
+    } catch (error) {
+      return { code: 'save-failed', message: String(error?.message ?? error) }
+    }
+  }
+
+  /**
+   * Play a named system sound at the current volume, if that sound is present.
+   * Resolution happens at play time (not once at activation) so switching to a
+   * sound that was missing at startup takes effect immediately.
+   * @param {string} name - a sound name from {@link SOUNDS}.
+   * @returns {boolean} whether a cue was actually played.
+   */
+  function cue(name) {
+    const file = soundPath(name)
+    if (file === null) return false
+    playCount += 1
+    logDiagnostic(ctx, `cue #${playCount} sound=${name}`)
+    play(file, settings.volume)
+    return true
   }
 
   // Two fibers composed on one host must never both play a cue for one turn.
@@ -176,29 +228,55 @@ export function apply(ctx, config = {}) {
 
   ctx.on('session/event', (session, event) => {
     if (event?.type !== 'turn/end') return
-    if (!available) return
 
     const reason = event.data?.reason
     const kind = typeof reason?.kind === 'string' ? reason.kind : 'completed'
 
     if (kind === 'completed') {
-      const file = soundPath(settings.completionSound)
-      if (file !== null) {
-        playCount += 1
-        logDiagnostic(ctx, `cue #${playCount} turn=${event.data?.turn} reason=${kind}`)
-        play(file, settings.volume)
-      }
+      cue(settings.completionSound)
       return
     }
     if (settings.playOnError && ERROR_REASONS.has(kind)) {
-      const file = soundPath(settings.errorSound)
-      if (file !== null) {
-        playCount += 1
-        logDiagnostic(ctx, `cue #${playCount} turn=${event.data?.turn} reason=${kind}`)
-        play(file, settings.volume)
-      }
+      cue(settings.errorSound)
     }
   })
+
+  // --- Question cue -------------------------------------------------------
+  // `user-questions/request` is an agent-scoped waterfall event: it fires when
+  // an agent asks the user a structured question. Listen passively and always
+  // call next() so other answerers still handle the request; we only add a cue.
+  // Because the event is scope-filtered, the listener must be registered on
+  // each agent's own context, and its disposer kept on this plugin's effect so
+  // neither a hot reload nor an agent teardown leaks registrations.
+  const registeredAgents = new WeakSet()
+  const agentDisposers = []
+  const registerQuestionCue = (agent) => {
+    if (!agent?.ctx || registeredAgents.has(agent)) return
+    registeredAgents.add(agent)
+    try {
+      const dispose = agent.ctx.on('user-questions/request', async (_request, next) => {
+        if (settings.playOnQuestion) cue(settings.completionSound)
+        return next()
+      })
+      if (typeof dispose === 'function') agentDisposers.push(dispose)
+    } catch (error) {
+      logDiagnostic(ctx, `question cue registration failed: ${String(error?.message ?? error)}`)
+    }
+  }
+  try {
+    const agents = ctx.get('agents')
+    if (typeof agents?.list === 'function') {
+      for (const agent of agents.list()) registerQuestionCue(agent)
+    }
+  } catch { /* agents service is optional here */ }
+  ctx.on('agent/created', (payload) => {
+    if (payload?.agent) registerQuestionCue(payload.agent)
+  })
+  ctx.effect(() => () => {
+    for (const dispose of agentDisposers.splice(0)) {
+      try { dispose() } catch { /* the agent may already be gone */ }
+    }
+  }, 'dsh-mac-completion-sound: question cues')
 
   /**
    * The settings snapshot the panel renders, plus what the OS actually offers.
@@ -224,40 +302,59 @@ export function apply(ctx, config = {}) {
       return
     }
     const ok = () => ({ ok: true, value: status() })
+    const invalidSound = () => ({ ok: false, error: { code: 'invalid-sound', message: 'Unknown sound.', details: {} } })
+    const failed = (failure) => ({ ok: false, error: { code: failure.code, message: failure.message, details: {} } })
     const actions = {
       status: () => ok(),
-      sound: (payload) => {
+      sound: async (payload) => {
         const next = payload?.completionSound
-        if (typeof next !== 'string' || !SOUNDS.includes(next)) {
-          return { ok: false, error: { code: 'invalid-sound', message: 'Unknown sound.', details: {} } }
-        }
+        if (typeof next !== 'string' || !SOUNDS.includes(next)) return invalidSound()
+        const previous = settings.completionSound
         settings.completionSound = next
+        const failure = await persist('completionSound', next)
+        if (failure) { settings.completionSound = previous; return failed(failure) }
         return ok()
       },
-      errorSound: (payload) => {
+      errorSound: async (payload) => {
         const next = payload?.errorSound
-        if (typeof next !== 'string' || !SOUNDS.includes(next)) {
-          return { ok: false, error: { code: 'invalid-sound', message: 'Unknown sound.', details: {} } }
-        }
+        if (typeof next !== 'string' || !SOUNDS.includes(next)) return invalidSound()
+        const previous = settings.errorSound
         settings.errorSound = next
+        const failure = await persist('errorSound', next)
+        if (failure) { settings.errorSound = previous; return failed(failure) }
         return ok()
       },
-      playOnError: (payload) => {
-        settings.playOnError = payload?.value === true
+      playOnError: async (payload) => {
+        const next = payload?.value === true
+        const previous = settings.playOnError
+        settings.playOnError = next
+        const failure = await persist('playOnError', next)
+        if (failure) { settings.playOnError = previous; return failed(failure) }
         return ok()
       },
-      volume: (payload) => {
-        settings.volume = clampVolume(payload?.volume)
+      playOnQuestion: async (payload) => {
+        const next = payload?.value === true
+        const previous = settings.playOnQuestion
+        settings.playOnQuestion = next
+        const failure = await persist('playOnQuestion', next)
+        if (failure) { settings.playOnQuestion = previous; return failed(failure) }
+        return ok()
+      },
+      volume: async (payload) => {
+        const next = clampVolume(payload?.volume)
+        const previous = settings.volume
+        settings.volume = next
+        const failure = await persist('volume', next)
+        if (failure) { settings.volume = previous; return failed(failure) }
         return ok()
       },
       /** Play a sound once so the user can hear the choice before saving it. */
       preview: (payload) => {
         const name = typeof payload?.sound === 'string' ? payload.sound : settings.completionSound
-        const file = soundPath(name)
-        if (file === null) {
+        if (soundPath(name) === null) {
           return { ok: false, error: { code: 'unavailable-sound', message: 'That sound is not installed.', details: {} } }
         }
-        play(file, settings.volume)
+        cue(name)
         return ok()
       },
     }
@@ -307,4 +404,5 @@ export function apply(ctx, config = {}) {
 /** Names offered in configuration, for documentation and schema reuse. */
 export const configSchema = {
   completionSound: [...SOUNDS],
+  playOnQuestion: true,
 }
