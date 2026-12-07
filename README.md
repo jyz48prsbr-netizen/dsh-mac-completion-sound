@@ -60,6 +60,10 @@ dsh plugin --profile <profile> add github:jyz48prsbr-netizen/dsh-mac-completion-
 
 ## 更新记录
 
+### v1.0.7
+
+- 修复弹窗提示音不响：`user-questions/request` 带作用域过滤，此前按 agent 注册的监听被 cordis 拦截；现改为在插件全局上下文以 `{ global: true }` 注册一次，所有弹窗都能触发提示音，且不影响真实回答流程。
+
 ### v1.0.6
 
 - 设置面板改为卡片化设计，分组更清晰、状态高亮。

@@ -270,38 +270,18 @@ export function apply(ctx, config = {}) {
   // `user-questions/request` is an agent-scoped waterfall event: it fires when
   // an agent asks the user a structured question. Listen passively and always
   // call next() so other answerers still handle the request; we only add a cue.
-  // Because the event is scope-filtered, the listener must be registered on
-  // each agent's own context, and its disposer kept on this plugin's effect so
-  // neither a hot reload nor an agent teardown leaks registrations.
-  const registeredAgents = new WeakSet()
-  const agentDisposers = []
-  const registerQuestionCue = (agent) => {
-    if (!agent?.ctx || registeredAgents.has(agent)) return
-    registeredAgents.add(agent)
-    try {
-      const dispose = agent.ctx.on('user-questions/request', async (_request, next) => {
-        if (settings.playOnQuestion) cue(settings.completionSound)
-        return next()
-      })
-      if (typeof dispose === 'function') agentDisposers.push(dispose)
-    } catch (error) {
-      logDiagnostic(ctx, `question cue registration failed: ${String(error?.message ?? error)}`)
-    }
-  }
-  try {
-    const agents = ctx.get('agents')
-    if (typeof agents?.list === 'function') {
-      for (const agent of agents.list()) registerQuestionCue(agent)
-    }
-  } catch { /* agents service is optional here */ }
-  ctx.on('agent/created', (payload) => {
-    if (payload?.agent) registerQuestionCue(payload.agent)
-  })
-  ctx.effect(() => () => {
-    for (const dispose of agentDisposers.splice(0)) {
-      try { dispose() } catch { /* the agent may already be gone */ }
-    }
-  }, 'dsh-mac-completion-sound: question cues')
+  //
+  // Cordis scope-filters waterfall dispatch: a non-global listener registered
+  // on the plugin ctx is dropped whenever the event is dispatched through an
+  // agent scope (events.ts `_resolve`: `hook.global || !filter || filter(...)`).
+  // Registering per-agent (via agents.list() + agent/created) was unreliable,
+  // so we register ONCE on the plugin ctx with `{ global: true }`, which makes
+  // the hook bypass the scope filter and receive every dispatch. The owner
+  // guard above still prevents a second fiber from doubling the cue.
+  ctx.on('user-questions/request', async (_request, next) => {
+    if (settings.playOnQuestion) cue(settings.completionSound)
+    return next()
+  }, { global: true })
 
   /**
    * The settings snapshot the panel renders, plus what the OS actually offers.
