@@ -20,7 +20,14 @@ window.__ModuleLoader__.load({
         errorSoundLabel: '出错音效',
         subError: '出错、被阻塞或达到输出上限时，用另一种音效提醒',
         questionLabel: '弹窗选择时也提示',
-        subQuestion: 'Agent 弹出选择对话框时播放，跟随完成音效',
+        subQuestion: 'Agent 弹出选择对话框时播放，可选独立音效',
+        questionSoundLabel: '弹窗音效',
+        diagTitle: '弹窗诊断',
+        subDiag: '用于排查弹窗提示音不响：事件次数是弹窗被监听到的次数，播放次数是真正发声的次数',
+        diagEvents: '监听到弹窗',
+        diagCues: '实际播放',
+        diagLastSound: '上次音效',
+        diagNone: '尚未触发',
         volumeLabel: '音量',
         subVolume: '统一控制所有提示音的音量大小',
         statusTitle: '当前状态',
@@ -40,7 +47,7 @@ window.__ModuleLoader__.load({
         revert: '放弃更改',
         unsaved: '有未保存的更改：点「保存设置」后生效，刷新或重启会丢失未保存的更改。',
         savedOk: '已保存',
-        note: '弹窗提示跟随完成音效。音效来自 /System/Library/Sounds/。',
+        note: '弹窗音效可独立选择，默认与完成音效一致。音效来自 /System/Library/Sounds/。',
         errPrefix: '操作失败：',
       },
       en: {
@@ -54,7 +61,14 @@ window.__ModuleLoader__.load({
         errorSoundLabel: 'Failure sound',
         subError: 'Play a different sound on failure, block, or output limit',
         questionLabel: 'Cue when a choice dialog opens',
-        subQuestion: 'Played when a choice dialog opens, follows the completion sound',
+        subQuestion: 'Played when a choice dialog opens — pick its own sound',
+        questionSoundLabel: 'Dialog sound',
+        diagTitle: 'Dialog diagnostics',
+        subDiag: 'For troubleshooting a silent dialog cue: events = times a dialog was observed, plays = times a sound actually played',
+        diagEvents: 'Dialogs observed',
+        diagCues: 'Sounds played',
+        diagLastSound: 'Last sound',
+        diagNone: 'Not triggered yet',
         volumeLabel: 'Volume',
         subVolume: 'Master volume for all cues',
         statusTitle: 'Current settings',
@@ -74,7 +88,7 @@ window.__ModuleLoader__.load({
         revert: 'Discard changes',
         unsaved: 'Unsaved changes: press Save settings to apply. Refreshing or restarting will discard them.',
         savedOk: 'Saved',
-        note: 'The dialog cue follows the completion sound. Sounds come from /System/Library/Sounds/.',
+        note: 'The dialog sound is independently selectable and defaults to the completion sound. Sounds come from /System/Library/Sounds/.',
         errPrefix: 'Failed: ',
       },
     }
@@ -151,12 +165,14 @@ window.__ModuleLoader__.load({
       )
     }
 
-    // Only these five fields are editable / persisted; other status fields
-    // (sounds, missing, supported) are read-only from the host.
+    // Only these six fields are editable / persisted; other status fields
+    // (sounds, missing, supported, diagnostics) are read-only from the host.
     function pick(v) {
       return {
         completionSound: v?.completionSound || 'Hero',
         errorSound: v?.errorSound || 'Basso',
+        // Fall back to the completion sound for installs that predate this field.
+        questionSound: v?.questionSound || v?.completionSound || 'Hero',
         playOnError: v?.playOnError === true,
         playOnQuestion: v?.playOnQuestion !== false,
         volume: typeof v?.volume === 'number' ? v.volume : 1,
@@ -203,6 +219,7 @@ window.__ModuleLoader__.load({
       const missing = status?.missing || []
       const current = draft.completionSound
       const currentError = draft.errorSound
+      const currentQuestion = draft.questionSound
       const volume = draft.volume
       const playOnError = draft.playOnError
       const playOnQuestion = draft.playOnQuestion
@@ -331,7 +348,16 @@ window.__ModuleLoader__.load({
               on: playOnQuestion, label: t('questionLabel'),
               onClick: function () { update({ playOnQuestion: !playOnQuestion }) },
             })
-          )
+          ),
+          playOnQuestion ? h('div', { style: { marginTop: 12, opacity: 1 } },
+            h('div', { style: { fontSize: 12, opacity: 0.6, marginBottom: 6 } }, t('questionSoundLabel')),
+            soundPicker(
+              currentQuestion,
+              function (ev) { update({ questionSound: ev.target.value }) },
+              function () { call('preview', { sound: currentQuestion }) },
+              false
+            )
+          ) : null
         ),
 
         // Unsaved-changes banner
@@ -386,7 +412,7 @@ window.__ModuleLoader__.load({
           }, [
             [t('statusSound'), status?.completionSound],
             [t('statusError'), (status?.playOnError === true ? t('on') : t('off')) + ' · ' + status?.errorSound],
-            [t('statusQuestion'), status?.playOnQuestion !== false ? t('on') + ' · ' + status?.completionSound : t('off')],
+            [t('statusQuestion'), status?.playOnQuestion !== false ? t('on') + ' · ' + (status?.questionSound || status?.completionSound) : t('off')],
             [t('statusVolume'), Math.round((typeof status?.volume === 'number' ? status.volume : 1) * 100) + '%'],
             [t('statusPlatform'), status?.supported ? t('supported') : t('unsupported')],
           ].map(function (pair) {
@@ -397,6 +423,28 @@ window.__ModuleLoader__.load({
                   fontSize: 13, fontWeight: 600, color: brand,
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 },
+              }, pair[1]))
+          }))
+        ),
+
+        // Dialog diagnostics — read-only counters from the host, refreshed on
+        // each status round-trip. Helps tell "listener never fired" from
+        // "fired but no sound played".
+        h(Card, { icon: 'info', title: t('diagTitle'), subtitle: t('subDiag') },
+          h('div', {
+            style: {
+              display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px 14px',
+              borderTop: line, paddingTop: 12,
+            },
+          }, [
+            [t('diagEvents'), status?.diagnostics?.questionEvents ?? 0],
+            [t('diagCues'), status?.diagnostics?.questionCues ?? 0],
+            [t('diagLastSound'), status?.diagnostics?.lastQuestionSound || t('diagNone')],
+          ].map(function (pair) {
+            return h('div', { key: pair[0], style: { minWidth: 0 } },
+              h('div', { style: { fontSize: 12, opacity: 0.6, marginBottom: 3 } }, pair[0]),
+              h('div', {
+                style: { fontSize: 13, fontWeight: 600, color: brand, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
               }, pair[1]))
           }))
         ),
@@ -415,9 +463,10 @@ window.__ModuleLoader__.load({
     /** Placeholder shown until the first RPC round-trip returns real settings. */
     function initialStatus() {
       return {
-        completionSound: 'Hero', errorSound: 'Basso', playOnError: false, playOnQuestion: true, volume: 1,
+        completionSound: 'Hero', errorSound: 'Basso', questionSound: 'Hero', playOnError: false, playOnQuestion: true, volume: 1,
         sounds: ['Hero', 'Glass', 'Tink', 'Purr', 'Basso', 'Ping', 'Pop', 'Funk'],
         missing: [], supported: true,
+        diagnostics: { questionEvents: 0, questionCues: 0, lastQuestionSound: null },
       }
     }
 

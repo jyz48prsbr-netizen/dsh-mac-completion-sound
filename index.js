@@ -12,8 +12,11 @@
  * being alive or on the browser tab being audible.
  *
  * A second cue plays when an agent asks the user a structured question (the
- * `user-questions/request` event), using the saved completion sound so the two
- * stay in sync across reloads. That cue has its own on/off switch.
+ * `user-questions/request` event). It has its own on/off switch and its own
+ * configurable sound, independent of the completion sound. Runtime counters
+ * for that event are exposed through status() so the settings panel can show
+ * whether the listener fired and whether a sound was actually played — this
+ * makes a silent dialog cue diagnosable without reading the host log.
  *
  * The settings panel in the Web UI talks to {@link apply} over a Host RPC
  * endpoint. In manual-save mode the panel stages changes as a draft and only
@@ -55,6 +58,17 @@ const SOUND_OWNER = Symbol.for('dsh-mac-completion-sound.owner')
 
 /** Count of cues played in this process, for the diagnostics log. */
 let playCount = 0
+
+/**
+ * Runtime diagnostics for the dialog cue, exposed through status() so a silent
+ * cue can be traced from the settings panel. These are in-memory counters,
+ * reset when the plugin (re)activates; they are deliberately not persisted.
+ */
+const diagnostics = {
+  questionEvents: 0,   // times the user-questions/request listener fired
+  questionCues: 0,     // times a dialog cue actually reached afplay
+  lastQuestionSound: null, // sound name used for the most recent dialog cue
+}
 
 /**
  * Write one line to the host log when a logger is available.
@@ -149,6 +163,9 @@ export function apply(ctx, config = {}) {
   const settings = {
     completionSound: normalizeSound(config.completionSound, 'Hero'),
     errorSound: normalizeSound(config.errorSound, 'Basso'),
+    // Dialog cue has its own sound; default follows the completion sound when
+    // unset so existing installs keep the same audible behaviour.
+    questionSound: normalizeSound(config.questionSound, normalizeSound(config.completionSound, 'Hero')),
     playOnError: config.playOnError === true,
     playOnQuestion: config.playOnQuestion !== false, // default on: the user asked for this cue
     volume: clampVolume(config.volume ?? 1),
@@ -279,7 +296,12 @@ export function apply(ctx, config = {}) {
   // the hook bypass the scope filter and receive every dispatch. The owner
   // guard above still prevents a second fiber from doubling the cue.
   ctx.on('user-questions/request', async (_request, next) => {
-    if (settings.playOnQuestion) cue(settings.completionSound)
+    diagnostics.questionEvents += 1
+    logDiagnostic(ctx, `question event #${diagnostics.questionEvents} enabled=${settings.playOnQuestion} sound=${settings.questionSound}`)
+    if (settings.playOnQuestion && cue(settings.questionSound)) {
+      diagnostics.questionCues += 1
+      diagnostics.lastQuestionSound = settings.questionSound
+    }
     return next()
   }, { global: true })
 
@@ -293,6 +315,7 @@ export function apply(ctx, config = {}) {
     sounds: [...SOUNDS],
     missing: SOUNDS.filter((name) => soundPath(name) === null),
     supported,
+    diagnostics: { ...diagnostics },
   })
 
   // --- Host RPC endpoint for the settings panel ---------------------------
@@ -329,6 +352,15 @@ export function apply(ctx, config = {}) {
         if (failure) { settings.errorSound = previous; return failed(failure) }
         return ok()
       },
+      questionSound: async (payload) => {
+        const next = payload?.questionSound
+        if (typeof next !== 'string' || !SOUNDS.includes(next)) return invalidSound()
+        const previous = settings.questionSound
+        settings.questionSound = next
+        const failure = await persist('questionSound', next)
+        if (failure) { settings.questionSound = previous; return failed(failure) }
+        return ok()
+      },
       playOnError: async (payload) => {
         const next = payload?.value === true
         const previous = settings.playOnError
@@ -360,6 +392,7 @@ export function apply(ctx, config = {}) {
         const next = {
           completionSound: normalizeSound(draft.completionSound, settings.completionSound),
           errorSound: normalizeSound(draft.errorSound, settings.errorSound),
+          questionSound: normalizeSound(draft.questionSound, settings.questionSound),
           playOnError: draft.playOnError === true,
           playOnQuestion: draft.playOnQuestion !== false,
           volume: clampVolume(draft.volume ?? settings.volume),
@@ -425,5 +458,9 @@ export function apply(ctx, config = {}) {
 /** Names offered in configuration, for documentation and schema reuse. */
 export const configSchema = {
   completionSound: [...SOUNDS],
+  errorSound: [...SOUNDS],
+  questionSound: [...SOUNDS],
+  playOnError: false,
   playOnQuestion: true,
+  volume: 1,
 }

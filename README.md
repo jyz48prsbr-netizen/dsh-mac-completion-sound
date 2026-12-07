@@ -60,6 +60,11 @@ dsh plugin --profile <profile> add github:jyz48prsbr-netizen/dsh-mac-completion-
 
 ## 更新记录
 
+### v1.0.8
+
+- 弹窗提示音新增独立音效下拉框与试听，可与完成音效不同（默认沿用完成音效）。
+- 设置面板新增「弹窗诊断」卡：显示监听到弹窗的次数、实际播放次数、上次音效，方便排查弹窗提示音不响（计数为内存态，插件重载后归零）。
+
 ### v1.0.7
 
 - 修复弹窗提示音不响：`user-questions/request` 带作用域过滤，此前按 agent 注册的监听被 cordis 拦截；现改为在插件全局上下文以 `{ global: true }` 注册一次，所有弹窗都能触发提示音，且不影响真实回答流程。
