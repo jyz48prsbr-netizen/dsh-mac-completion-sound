@@ -2,6 +2,13 @@
 
 本文件记录 `dsh-mac-completion-sound` 的版本变更。
 
+## 1.0.10 (2026-12-13)
+
+**变更**
+
+- 新增 DSH 版本声明 `engines.dsh` 与 `dsh.compatibility.dsh`：`>=0.2.0-rc.1 <0.4.0-0`，支持 DSH 0.3.x。
+- 功能代码无变更；仅补齐兼容性声明以便版本管理。
+
 ## 1.0.9 (2026-12-08)
 
 - **修复弹窗提示音不响**：此前监听的 `user-questions/request` 是在宿主服务私有作用域里派发的 waterfall 事件，插件上下文收不到，导致弹窗时无声。现改为在 `session/event` 事件流里识别 `tool/call`（含 PTC 的 `tool/ptc-dispatch`）中名为 `ask_user_question` 的调用；该事件广播给所有插件，弹窗能稳定触发提示音。按 `callId`/`subCallId` 去重，避免同一次弹窗被记两次而响两声；出错的 PTC 子调用不触发。
