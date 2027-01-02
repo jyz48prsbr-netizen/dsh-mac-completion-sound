@@ -118,9 +118,9 @@ window.__ModuleLoader__.load({
     function Card({ icon, title, subtitle, children, accentBg, accentColor }) {
       return h('div', {
         style: {
-          border: '1px solid var(--dsw-alias-border-l2, #e5e6eb)', borderRadius: 12,
+          border: '1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28))', borderRadius: 12,
           padding: '14px 16px', marginBottom: 12,
-          background: 'var(--dsw-alias-fill-1, rgba(127,127,127,.04))',
+          background: 'var(--dsw-alias-bg-layer-1, transparent)',
         },
       },
         h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 11, marginBottom: 12 } },
@@ -128,7 +128,7 @@ window.__ModuleLoader__.load({
             style: {
               width: 32, height: 32, borderRadius: 9, flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: accentBg || 'rgba(51,112,255,.12)',
+              background: accentBg || 'var(--dsw-alias-bg-layer-2, rgba(128,128,128,.08))',
               color: accentColor || 'var(--dsw-alias-brand-primary, #3370ff)',
             },
           }, h(Icon, { name: icon, size: 18 })),
@@ -238,7 +238,7 @@ window.__ModuleLoader__.load({
       const revert = function () { setDraft(pick(status)); setError('') }
 
       const brand = 'var(--dsw-alias-brand-primary, #3370ff)'
-      const line = '1px solid var(--dsw-alias-border-l2, #e5e6eb)'
+      const line = '1px solid var(--dsw-alias-border-l2, rgba(128,128,128,.28))'
 
       const selectStyle = {
         flex: 1, minWidth: 0, padding: '7px 10px', borderRadius: 8, fontSize: 13,
@@ -277,8 +277,9 @@ window.__ModuleLoader__.load({
             style: {
               width: 38, height: 38, borderRadius: 11, flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'linear-gradient(135deg, ' + brand + ', rgba(51,112,255,.55))',
-              color: '#fff', boxShadow: '0 3px 10px rgba(51,112,255,.28)',
+              background: 'var(--dsw-alias-bg-layer-2, rgba(128,128,128,.08))',
+              border: '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,.18))',
+              color: brand, boxShadow: 'none',
             },
           }, h(Icon, { name: 'bell', size: 21 })),
           h('div', { style: { minWidth: 0 } },
@@ -319,7 +320,7 @@ window.__ModuleLoader__.load({
         // Error cue
         h(Card, {
           icon: 'alert', title: t('errorLabel'), subtitle: t('subError'),
-          accentBg: 'rgba(245,63,63,.12)', accentColor: '#f53f3f',
+      accentBg: 'var(--dsw-alias-bg-layer-2, rgba(245,63,63,.12))', accentColor: 'var(--dsw-alias-state-error-primary, #f53f3f)',
         },
           h('div', toggleRow,
             h('span', { style: { fontSize: 13, opacity: 0.85 } },
@@ -364,11 +365,12 @@ window.__ModuleLoader__.load({
         dirty ? h('div', {
           style: {
             display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, lineHeight: 1.5,
-            color: '#d46b08', background: 'rgba(250,140,22,.1)',
-            border: '1px solid rgba(250,140,22,.35)', borderRadius: 9,
+            color: 'var(--dsw-alias-state-warn-primary, #d46b08)',
+            background: 'var(--dsw-alias-bg-layer-2, rgba(250,140,22,.1))',
+            border: '1px solid var(--dsw-alias-border-l2, rgba(250,140,22,.35))', borderRadius: 9,
             padding: '9px 12px', marginBottom: 12,
           },
-        }, h(Icon, { name: 'info', size: 15, color: '#d46b08' }), t('unsaved')) : null,
+        }, h(Icon, { name: 'info', size: 15 }), t('unsaved')) : null,
 
         // Save / discard actions
         h('div', { style: { display: 'flex', gap: 10, marginBottom: 14 } },
@@ -380,7 +382,7 @@ window.__ModuleLoader__.load({
               fontSize: 14, fontWeight: 600,
               cursor: busy || !dirty ? 'default' : 'pointer',
               border: 'none',
-              background: savedFlash ? '#00b42a' : brand, color: '#fff',
+              background: savedFlash ? 'var(--dsw-alias-state-success-primary, #00b42a)' : brand, color: '#fff',
               opacity: busy || (!dirty && !savedFlash) ? 0.5 : 1,
               transition: 'background .18s, opacity .18s',
             },
@@ -452,8 +454,8 @@ window.__ModuleLoader__.load({
         busy ? h('div', { style: { opacity: 0.6, fontSize: 12, margin: '2px 4px 8px' } }, t('saving')) : null,
         error ? h('div', {
           style: {
-            color: '#f53f3f', fontSize: 12, margin: '2px 4px 8px',
-            padding: '8px 10px', borderRadius: 8, background: 'rgba(245,63,63,.08)',
+            color: 'var(--dsw-alias-state-error-primary, #f53f3f)', fontSize: 12, margin: '2px 4px 8px',
+            padding: '8px 10px', borderRadius: 8, background: 'var(--dsw-alias-bg-layer-2, rgba(245,63,63,.08))',
           },
         }, error) : null,
         h('div', { style: { opacity: 0.5, fontSize: 12, lineHeight: 1.5, margin: '4px 4px 0' } }, t('note'))
